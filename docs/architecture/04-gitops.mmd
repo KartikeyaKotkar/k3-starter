@@ -1,0 +1,61 @@
+%% 04-gitops.mmd — GitOps with ArgoCD
+flowchart TB
+    classDef git fill:#FFF3E0,stroke:#EF6C00,stroke-width:2px
+    classDef argo fill:#E8F5E9,stroke:#2E7D32,stroke-width:2px
+    classDef helm fill:#E3F2FD,stroke:#1565C0,stroke-width:1.5px
+    classDef k8s fill:#F3E5F5,stroke:#6A1B9A,stroke-width:1.5px
+
+    Dev([Developer]):::git
+    GH[(GitHub<br/>KartikeyaKotkar/k3-starter<br/>branch HEAD)]:::git
+
+    Dev -- git push --> GH
+
+    subgraph ArgoCD ["ArgoCD  (argocd namespace)"]
+        Ctrl[Application Controller]:::argo
+        Server[API Server / UI]:::argo
+        RepoSrv[Repo Server]:::argo
+        GH -. poll / webhook .-> Ctrl
+        Ctrl <--> RepoSrv
+        Ctrl <--> Server
+    end
+
+    subgraph Applications ["Argo Application CRs  (kubernetes/argocd/*.yaml)"]
+        direction TB
+        App1[fastapi-sample-app<br/>path: kubernetes/sample-app<br/>repoURL: k3-starter.git<br/>sync: auto prune+selfHeal]:::argo
+        App2[kube-prometheus-stack<br/>chart: kube-prometheus-stack 56.6.0<br/>repoURL: prometheus-community Helm<br/>namespace: observability]:::argo
+        App3[loki-stack<br/>chart: loki-stack 2.10.2<br/>repoURL: grafana Helm<br/>namespace: observability]:::argo
+    end
+
+    Ctrl --> App1 & App2 & App3
+
+    subgraph Cluster ["k3s Cluster"]
+        direction TB
+
+        subgraph DefaultNS ["namespace: default"]
+            Dep[Deployment/fastapi-sample<br/>image: your-dockerhub-username/fastapi-k3s:latest]:::k8s
+            Svc[Service/fastapi-service<br/>ClusterIP :80 → :8000]:::k8s
+            Ing[Ingress/fastapi-ingress<br/>Traefik class, / → fastapi-service]:::k8s
+            SM[ServiceMonitor/fastapi-monitor<br/>/metrics every 15s]:::k8s
+            CM[ConfigMap/fastapi-dashboard<br/>grafana_dashboard=1]:::k8s
+            Dep --> Svc --> Ing
+            Dep -. exposes .-> SM
+        end
+
+        subgraph ObsNS ["namespace: observability  (CreateNamespace=true)"]
+            Prom[Prometheus<br/>+ ServiceMonitors]:::helm
+            Graf[Grafana<br/>ingress: grafana.local<br/>sidecar dashboards enabled<br/>+ Loki datasource]:::helm
+            Loki[Loki + Promtail<br/>log aggregation]:::helm
+            Prom <--> Graf
+            Loki -. datasource .-> Graf
+            SM -. scraped by .-> Prom
+            CM -. imported by .-> Graf
+        end
+    end
+
+    App1 -- sync --> Dep & Svc & Ing & SM & CM
+    App2 -- helm sync --> Prom & Graf
+    App3 -- helm sync --> Loki
+
+    %% Detail callouts
+    App2 -. helm values .-> Graf
+    App3 -. helm values .-> Loki

@@ -1,0 +1,70 @@
+%% 02-infrastructure.mmd — AWS infrastructure provisioned by Terraform
+flowchart TB
+    classDef aws fill:#FFF8E1,stroke:#FF6F00,stroke-width:2px
+    classDef tf fill:#E3F2FD,stroke:#1565C0,stroke-width:2px
+    classDef net fill:#E0F7FA,stroke:#006064,stroke-width:1.5px
+    classDef sec fill:#FCE4EC,stroke:#C62828,stroke-width:1.5px
+    classDef compute fill:#E8F5E9,stroke:#2E7D32,stroke-width:2px
+
+    TFVars[terraform.tfvars<br/>aws_region / instance_type<br/>node_count / ssh_key_name]:::tf
+    TFMain[main.tf]:::tf
+    TFBackend[(Local Backend<br/>terraform.tfstate)]:::tf
+
+    TFVars --> TFMain --> TFBackend
+
+    subgraph AWS ["AWS Region  (var.aws_region = us-east-1)"]
+        direction TB
+
+        subgraph Network ["VPC  10.0.0.0/16"]
+            VPC[aws_vpc.k3s_vpc<br/>enableDnsHostnames + Support]:::net
+            AZ{{AZ data.aws_availability_zones<br/>names.0}}:::net
+            Subnet[aws_subnet.k3s_subnet<br/>10.0.1.0/24<br/>mapPublicIpOnLaunch = true]:::net
+            IGW[aws_internet_gateway.k3s_igw]:::net
+            RT[aws_route_table.k3s_rt<br/>0.0.0.0/0 → IGW]:::net
+            RTA[aws_route_table_association]:::net
+
+            VPC --> Subnet
+            VPC --> IGW
+            IGW --> RT --> RTA --> Subnet
+            AZ -. places .-> Subnet
+        end
+
+        subgraph Security ["Security Group  k3s-sg"]
+            direction LR
+            SG[aws_security_group.k3s_sg]:::sec
+            R22[22 / TCP  SSH]:::sec
+            R6443[6443 / TCP  K8s API]:::sec
+            R80[80 / TCP  HTTP]:::sec
+            R443[443 / TCP  HTTPS]:::sec
+            RSelf[Self  all / all<br/>inter-node]:::sec
+            Egress[Egress  all / all<br/>0.0.0.0/0]:::sec
+            SG --- R22 & R6443 & R80 & R443 & RSelf & Egress
+        end
+
+        subgraph Compute ["Compute"]
+            AMI{{data.aws_ami.ubuntu<br/>Canonical 24.04 Noble<br/>099720109477}}:::compute
+            KeyGen{tls_private_key.k3s_key<br/>count = ssh_key_name == '' ? 1 : 0}:::compute
+            KeyPair[aws_key_pair.k3s_key_pair]:::compute
+            PrivKey[(local_file.private_key<br/>k3s-starter-key.pem 0400)]:::compute
+            EC2[[aws_instance.k3s_node<br/>count = var.node_count<br/>t3.small / gp3 20GB]]:::compute
+
+            AMI --> EC2
+            KeyGen --> KeyPair --> EC2
+            KeyGen --> PrivKey
+        end
+
+        Subnet --- EC2
+        SG -. attached .-> EC2
+    end
+
+    subgraph Outputs ["Terraform Outputs"]
+        OutIP[(node_public_ips)]:::tf
+        OutSSH[(ssh_command)]:::tf
+        InvOut[(inventory.ini<br/>via inventory.tf + inventory.tmpl)]:::tf
+    end
+
+    EC2 --> OutIP & OutSSH & InvOut
+
+    %% Notes
+    %% - inventory.tmpl renders [k3s_cluster] + [all:vars] ansible_user=ubuntu
+    %% - backend.tf is local today; S3+DynamoDB block is commented for production

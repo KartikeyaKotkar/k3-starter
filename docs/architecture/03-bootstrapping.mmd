@@ -1,0 +1,59 @@
+%% 03-bootstrapping.mmd — Ansible bootstrapping sequence
+sequenceDiagram
+    autonumber
+    actor Dev as Developer
+    participant TF as Terraform
+    participant Inv as inventory.ini
+    participant Ansible as Ansible
+    participant EC2 as EC2 Ubuntu
+    participant K3s as k3s Service
+    participant Local as Local Machine
+
+    Note over TF,Inv: Phase 1 already completed:<br/>terraform apply created VPC + EC2<br/>and rendered inventory.ini
+
+    Dev->>Ansible: ansible-playbook bootstrap.yml
+    Ansible->>Inv: Load [k3s_cluster]<br/>ansible_user=ubuntu<br/>ansible_ssh_private_key_file
+
+    rect rgb(227, 242, 253)
+        Note over Ansible,EC2: Play 1 — hosts: k3s_cluster (become: yes)
+        Ansible->>EC2: apt: ensure curl present (update_cache)
+        EC2-->>Ansible: ok
+        Ansible->>EC2: stat /usr/local/bin/k3s
+        EC2-->>Ansible: k3s_check.stat.exists?
+        alt k3s not installed
+            Ansible->>EC2: shell: curl -sfL https://get.k3s.io | sh -
+            EC2->>EC2: Install k3s + Traefik + kubelet
+        else already installed
+            Note over Ansible,EC2: Skip install (idempotent)
+        end
+        Ansible->>EC2: systemd: ensure k3s state=started<br/>retry 10 × 5s until ActiveState==active
+        EC2-->>Ansible: active
+        Ansible->>EC2: fetch /etc/rancher/k3s/k3s.yaml → ../kubeconfig (flat)
+        EC2-->>Local: kubeconfig (with 127.0.0.1:6443)
+    end
+
+    rect rgb(255, 243, 224)
+        Note over Ansible,Local: Play 2 — hosts: localhost (connection: local)
+        Ansible->>Local: replace 127.0.0.1:6443<br/>with {{ hostvars[groups['k3s_cluster'][0]]['inventory_hostname'] }}:6443
+        Local-->>Local: kubeconfig now points at EC2 public IP
+    end
+
+    Dev->>Local: export KUBECONFIG=$(pwd)/kubeconfig<br/>kubectl get nodes
+    Local->>K3s: API via 6443
+    K3s-->>Local: Node Ready (single-node)
+
+    Note over Dev,Local: ── Next: ArgoCD ──
+
+    Dev->>Ansible: ansible-playbook deploy-argocd.yml
+    rect rgb(232, 245, 233)
+        Ansible->>Local: stat ../kubeconfig — fail if missing
+        Ansible->>Local: kubectl create namespace argocd<br/>(ignore AlreadyExists)
+        Ansible->>Local: kubectl apply -n argocd -f<br/>https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+        Local->>K3s: Create ArgoCD Deployments / Services / CRDs
+        Ansible->>Local: kubectl wait --for=condition=available<br/>deployment/argocd-server -n argocd --timeout=300s
+        K3s-->>Local: argocd-server Available
+    end
+
+    Dev->>Local: kubectl apply -f kubernetes/argocd/*.yaml<br/>(fastapi-app / observability / loki)
+    Local->>K3s: Argo Application CRs created
+    Note over K3s: ArgoCD controllers reconcile →<br/>sync workloads (see 04-gitops.mmd)

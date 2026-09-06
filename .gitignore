@@ -5,3 +5,4 @@ k3-starter.mmd
 .agents/
 .terraform/
 terraform/.terraform.lock.hcl
+INTERVIEW_PREP.md

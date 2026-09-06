@@ -1,0 +1,45 @@
+%% 08-lifecycle.mmd — End-to-end lifecycle (provision → destroy)
+stateDiagram-v2
+    direction LR
+
+    [*] --> Clone: git clone k3-starter
+    Clone --> TFInit: cd terraform<br/>terraform init
+    TFInit --> TFApply: terraform apply<br/>(vars: region/type/count/key)
+    TFApply --> EC2Ready: AWS creates VPC/Subnet/IGW/SG/EC2<br/>outputs: IPs + inventory.ini
+    EC2Ready --> Bootstrap: cd ansible<br/>ansible-playbook bootstrap.yml
+    Bootstrap --> K3sReady: k3s installed + kubeconfig fetched<br/>kubectl get nodes → Ready
+    K3sReady --> ArgoInstall: ansible-playbook deploy-argocd.yml
+    ArgoInstall --> ArgoReady: argocd-server Available
+    ArgoReady --> ArgoApply: kubectl apply -f kubernetes/argocd/*.yaml
+    ArgoApply --> Syncing: Argo Applications syncing
+    Syncing --> Running: All apps Healthy & Synced<br/>FastAPI + Prometheus + Grafana + Loki
+    Running --> Verify: curl /health + grafana.local + LogQL
+    Verify --> DevLoop: Dev loop
+
+    state DevLoop {
+        [*] --> EditManifest: Edit k8s manifests / app code
+        EditManifest --> GitPush: git push
+        GitPush --> ArgoSync: ArgoCD auto-sync<br/>prune + selfHeal
+        ArgoSync --> [*]
+    }
+
+    DevLoop --> Running: Reconciled
+    Running --> Destroy: terraform destroy
+    Destroy --> [*]: All AWS resources deleted<br/>no orphans
+
+    note right of TFApply
+        Local backend today
+        (S3+Dynamo for prod)
+    end note
+
+    note right of Bootstrap
+        Idempotent:
+        re-run safe
+    end note
+
+    note right of ArgoApply
+        3 Applications:
+        fastapi-app
+        kube-prometheus-stack 56.6.0
+        loki-stack 2.10.2
+    end note

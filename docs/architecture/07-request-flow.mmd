@@ -1,0 +1,53 @@
+%% 07-request-flow.mmd — Runtime request & data flow
+flowchart TB
+    classDef user fill:#FFFDE7,stroke:#F9A825,stroke-width:2px
+    classDef edge fill:#E3F2FD,stroke:#1565C0,stroke-width:2px
+    classDef svc fill:#F3E5F5,stroke:#6A1B9A,stroke-width:1.5px
+    classDef obs fill:#E8F5E9,stroke:#2E7D32,stroke-width:1.5px
+    classDef infra fill:#ECEFF1,stroke:#455A64,stroke-width:1.5px
+
+    User([End User<br/>curl / browser]):::user
+    SG{Security Group<br/>k3s-sg}:::infra
+
+    subgraph Node ["EC2 Node  (Ubuntu + k3s)"]
+        direction TB
+
+        Traefik{{Traefik Ingress Controller<br/>bundled with k3s<br/>:80 / :443}}:::edge
+
+        subgraph Routing ["Ingress Routing"]
+            IR1[fastapi-ingress<br/>path / → fastapi-service:80]:::edge
+            IR2[grafana ingress<br/>host grafana.local → grafana:3000]:::edge
+            Traefik --> IR1 & IR2
+        end
+
+        subgraph AppNS ["default namespace"]
+            Svc[Service/fastapi-service<br/>ClusterIP :80 → pod :8000]:::svc
+            Pod[[Pod: fastapi-sample<br/>uvicorn main:app :8000<br/>/  /health  /metrics]]:::svc
+            IR1 --> Svc --> Pod
+        end
+
+        subgraph ObsNS ["observability namespace"]
+            Prom[Prometheus<br/>scrape /metrics 15s]:::obs
+            Graf[Grafana :3000<br/>dashboards + Explore]:::obs
+            Loki[(Loki :3100)]:::obs
+            Promtail[Promtail<br/>tail /var/log/pods/*]:::obs
+            Pod -. /metrics .-> Prom
+            Pod -. stdout/stderr .-> Promtail --> Loki
+            Prom -. PromQL .-> Graf
+            Loki -. LogQL .-> Graf
+            IR2 --> Graf
+        end
+
+        KubeAPI[[Kubernetes API :6443]]:::infra
+        KubeAPI -. manages .-> Pod & Svc & IR1
+    end
+
+    User -- "GET http://<node-ip>/health" --> SG --> Traefik
+    User -- "GET http://grafana.local<br/>(/etc/hosts → <node-ip>)" --> SG --> Traefik
+
+    %% Detail sequence inset
+    Pod -. liveness/readiness .-> Pod
+
+    %% Legend for verification commands
+    Verify[/"Verify:<br/>curl -i http://&lt;node-ip&gt;/health<br/>curl http://&lt;node-ip&gt;/metrics<br/>kubectl --kubeconfig=./kubeconfig get pods -A"/]:::infra
+    Verify -. checks .-> Pod

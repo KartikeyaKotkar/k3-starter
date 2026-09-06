@@ -1,0 +1,61 @@
+%% 06-cicd.mmd — CI/CD pipelines: GitHub Actions + GitOps CD
+flowchart TB
+    classDef trigger fill:#FFF3E0,stroke:#EF6C00,stroke-width:2px
+    classDef tf fill:#E3F2FD,stroke:#1565C0,stroke-width:1.5px
+    classDef ansible fill:#F3E5F5,stroke:#6A1B9A,stroke-width:1.5px
+    classDef cd fill:#E8F5E9,stroke:#2E7D32,stroke-width:2px
+    classDef gate fill:#FFEBEE,stroke:#C62828,stroke-width:1.5px
+
+    PR(["Pull Request to main"]):::trigger
+    Push(["Push to main"]):::trigger
+
+    subgraph CI [".github/workflows/ci.yml - Continuous Integration"]
+        direction TB
+
+        subgraph TerraformCI ["Job terraform-ci - working-directory terraform"]
+            direction TB
+            TFCheckout["actions/checkout v4"]:::tf
+            TFSetup["hashicorp setup-terraform v3<br/>1.5.0"]:::tf
+            TFFmt["terraform fmt -check<br/>continue-on-error"]:::tf
+            TFInit1["terraform init -backend=false"]:::tf
+            TFValidate["terraform validate"]:::tf
+            TFLintSetup["setup-tflint v4<br/>v0.50.3"]:::tf
+            TFLint["tflint init and compact"]:::tf
+            TFPlan{"PR only<br/>AWS creds set?"}:::gate
+            TFPlanRun["terraform init plus plan"]:::tf
+
+            TFCheckout --> TFSetup --> TFFmt --> TFInit1 --> TFValidate --> TFLintSetup --> TFLint --> TFPlan
+            TFPlan -- yes --> TFPlanRun
+            TFPlan -- no --> SkipPlan["Skip - warning"]:::gate
+        end
+
+        subgraph AnsibleCI ["Job ansible-ci - working-directory ansible"]
+            direction TB
+            AnsCheckout["actions/checkout v4"]:::ansible
+            PySetup["setup-python v5<br/>3.10"]:::ansible
+            AnsInstall["pip install ansible ansible-lint"]:::ansible
+            AnsLint["ansible-lint bootstrap.yml"]:::ansible
+            AnsCheckout --> PySetup --> AnsInstall --> AnsLint
+        end
+    end
+
+    PR --> TerraformCI & AnsibleCI
+    Push --> TerraformCI & AnsibleCI
+
+    Gate{"All checks green?"}:::gate
+    TerraformCI & AnsibleCI --> Gate
+    Gate -- no --> Block["PR blocked - merge denied"]:::gate
+    Gate -- yes --> Merge["Merge to main"]:::trigger
+
+    subgraph CD ["Continuous Delivery - GitOps via ArgoCD"]
+        direction TB
+        Merge --> GHMain[("GitHub main<br/>kubernetes/**")]:::cd
+        GHMain -. ArgoCD polls .-> ArgoCtrl["ArgoCD Application Controller"]:::cd
+        ArgoCtrl --> Sync{"Drift?"}:::cd
+        Sync -- outOfSync --> AutoSync["Automated Sync<br/>prune plus selfHeal"]:::cd
+        Sync -- inSync --> Noop["No action"]:::cd
+        AutoSync --> K3s[["k3s Cluster<br/>kubectl apply equivalent"]]:::cd
+    end
+
+    ImgNote[/"App image build and push<br/>docker build app then push to DockerHub<br/>manual - not in CI yet"/]:::gate
+    ImgNote -. future improvement .-> GHMain

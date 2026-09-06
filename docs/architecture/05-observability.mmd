@@ -1,0 +1,63 @@
+%% 05-observability.mmd — Observability: metrics + logs + dashboards
+flowchart LR
+    classDef app fill:#F3E5F5,stroke:#6A1B9A,stroke-width:2px
+    classDef metric fill:#E8F5E9,stroke:#2E7D32,stroke-width:1.5px
+    classDef log fill:#FFF3E0,stroke:#EF6C00,stroke-width:1.5px
+    classDef viz fill:#E3F2FD,stroke:#1565C0,stroke-width:2px
+    classDef infra fill:#ECEFF1,stroke:#37474F,stroke-width:1.5px
+
+    subgraph AppLayer ["Application Layer"]
+        FastAPI["FastAPI Pod<br/>main.py<br/>prometheus-fastapi-instrumentator"]:::app
+        EP1[GET /<br/>welcome message]:::app
+        EP2[GET /health<br/>liveness/readiness probe]:::app
+        EP3[GET /metrics<br/>Prometheus exposition]:::app
+        FastAPI --- EP1 & EP2 & EP3
+    end
+
+    subgraph MetricsPath ["Metrics Pipeline"]
+        direction TB
+        SM[ServiceMonitor<br/>fastapi-monitor<br/>port http /metrics 15s]:::metric
+        Prom[Prometheus<br/>prometheusSpec<br/>serviceMonitorSelectorNilUsesHelmValues=false]:::metric
+        PromRules[(Recording / Alerting Rules)]:::metric
+        SM --> Prom --> PromRules
+        EP3 -. scraped .-> SM
+    end
+
+    subgraph LogsPath ["Logs Pipeline"]
+        direction TB
+        Stdout[(Container stdout/stderr)]:::log
+        Promtail[Promtail DaemonSet<br/>per node]:::log
+        Loki[(Loki<br/>loki-stack)]:::log
+        Stdout --> Promtail --> Loki
+        FastAPI -. writes .-> Stdout
+    end
+
+    subgraph Visualization ["Visualization  — Grafana"]
+        direction TB
+        Graf[Grafana<br/>ingress grafana.local<br/>Traefik]:::viz
+        DS1[(Datasource: Prometheus)]:::viz
+        DS2[(Datasource: Loki<br/>http://loki-stack.observability:3100)]:::viz
+        Dash1[Dashboard: FastAPI Metrics<br/>• Request Rate by handler<br/>• Error Rate 5xx<br/>• Latency p95 histogram_quantile]:::viz
+        Dash2[Dashboard: Cluster / Node<br/>kube-prometheus-stack defaults]:::viz
+        Explore["Explore - Loki<br/>LogQL app=fastapi-sample"]:::viz
+
+        Graf --- DS1 & DS2
+        DS1 --> Dash1 & Dash2
+        DS2 --> Explore
+    end
+
+    Prom --> DS1
+    Loki --> DS2
+
+    %% Sidecar import
+    CM[(ConfigMap fastapi-dashboard<br/>grafana_dashboard=1)]:::viz
+    CM -. sidecar imports .-> Graf
+
+    %% Probes
+    Kubelet[Kubelet<br/>liveness + readiness<br/>/health]:::infra
+    EP2 -. probed by .-> Kubelet
+
+    %% User
+    User([User / Operator]):::viz
+    User -- http://grafana.local --> Graf
+    User -- LogQL queries --> Explore

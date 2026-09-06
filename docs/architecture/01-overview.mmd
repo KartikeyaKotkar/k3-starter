@@ -1,0 +1,72 @@
+%% 01-overview.mmd — High-level system architecture
+%% Render with any Mermaid renderer (GitHub, mermaid.live, docsify)
+flowchart TB
+    %% ── Styles ──
+    classDef infra fill:#E3F2FD,stroke:#1565C0,stroke-width:2px
+    classDef config fill:#FFF3E0,stroke:#EF6C00,stroke-width:2px
+    classDef gitops fill:#E8F5E9,stroke:#2E7D32,stroke-width:2px
+    classDef workload fill:#F3E5F5,stroke:#6A1B9A,stroke-width:2px
+    classDef observe fill:#FFFDE7,stroke:#F9A825,stroke-width:2px
+
+    %% ── Actor ──
+    Dev([Developer]):::config
+    User([End User]):::workload
+
+    %% ── Phase 1: Provisioning ──
+    subgraph Provisioning ["1  Provisioning  — Terraform"]
+        direction TB
+        TF[Terraform CLI<br/>terraform apply]:::infra
+        VPC[(AWS VPC<br/>10.0.0.0/16)]:::infra
+        Subnet[Subnet<br/>10.0.1.0/24]:::infra
+        IGW[Internet Gateway]:::infra
+        SG[Security Group<br/>22 / 80 / 443 / 6443]:::infra
+        EC2[[Ubuntu 24.04 EC2<br/>t3.small]]:::infra
+        TF --> VPC --> Subnet --> EC2
+        VPC --> IGW
+        VPC --> SG
+        SG -. secures .-> EC2
+    end
+
+    %% ── Phase 2: Bootstrapping ──
+    subgraph Bootstrapping ["2  Bootstrapping  — Ansible"]
+        direction TB
+        Inv[Ansible Inventory<br/>inventory.ini]:::config
+        BS[bootstrap.yml<br/>install k3s]:::config
+        K3s{{k3s Single-Node Cluster<br/>+ Traefik Ingress}}:::config
+        KubeCfg[(kubeconfig<br/>./kubeconfig)]:::config
+        Inv --> BS --> K3s --> KubeCfg
+    end
+
+    %% ── Phase 3: GitOps ──
+    subgraph GitOps ["3  Continuous Delivery  — ArgoCD"]
+        direction TB
+        ArgoYML[deploy-argocd.yml]:::gitops
+        Argo{{ArgoCD<br/>argocd namespace}}:::gitops
+        AppRes[Argo Application CRs<br/>fastapi / monitoring / loki]:::gitops
+        ArgoYML --> Argo --> AppRes
+    end
+
+    %% ── Phase 4: Workloads & Observability ──
+    subgraph Workloads ["4  Workloads & Observability"]
+        direction TB
+        FastAPI[FastAPI Sample App<br/>Deployment / Service / Ingress<br/>ServiceMonitor]:::workload
+        Mon[Monitoring<br/>kube-prometheus-stack<br/>Prometheus + Grafana]:::observe
+        Log[Loki Stack<br/>Loki + Promtail]:::observe
+        Dash[Grafana Dashboards<br/>RED Metrics + Logs]:::observe
+        FastAPI -. scrapes .-> Mon
+        FastAPI -. ships logs .-> Log
+        Mon --> Dash
+        Log --> Dash
+    end
+
+    %% ── Cross-phase wiring ──
+    Dev -- git push --> AppRes
+    EC2 -- hosts --> K3s
+    KubeCfg -. authenticates .-> Argo
+    AppRes -- declarative sync --> FastAPI & Mon & Log
+    User -- HTTP :80 --> FastAPI
+    User -- grafana.local :80 --> Dash
+    K3s -. bundled .-> FastAPI
+
+    %% ── Legend ──
+    %% Infra = blue, Config = orange, GitOps = green, Workload = purple, Observe = yellow
