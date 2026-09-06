@@ -2,11 +2,16 @@ name: CI
 
 on:
   push:
-    branches:
-      - main
+    branches: [main]
   pull_request:
-    branches:
-      - main
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   terraform-ci:
@@ -15,19 +20,15 @@ jobs:
     defaults:
       run:
         working-directory: terraform
-
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v3
+      - uses: hashicorp/setup-terraform@v3
         with:
-          terraform_version: "1.5.0" # or let it use latest
+          terraform_version: "1.5.0"
 
       - name: Terraform Format
-        run: terraform fmt -check
-        continue-on-error: true # Warning only for format
+        run: terraform fmt -check -diff
 
       - name: Terraform Init
         run: terraform init -backend=false
@@ -35,10 +36,15 @@ jobs:
       - name: Terraform Validate
         run: terraform validate
 
-      - name: Setup TFLint
-        uses: terraform-linters/setup-tflint@v4
+      - uses: terraform-linters/setup-tflint@v4
         with:
           tflint_version: v0.50.3
+
+      - name: TFLint cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.tflint.d/plugins
+          key: tflint-${{ hashFiles('terraform/.tflint.hcl', 'terraform/*.tf') }}
 
       - name: Run TFLint
         run: tflint --init && tflint -f compact
@@ -48,13 +54,14 @@ jobs:
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_REGION: ${{ secrets.AWS_REGION || 'us-east-1' }}
         run: |
           if [ -z "$AWS_ACCESS_KEY_ID" ]; then
-            echo "AWS credentials not found. Skipping plan. (Set repository secrets to enable)"
-          else
-            terraform init # Needs full init to plan
-            terraform plan
+            echo "AWS credentials not set. Skipping plan."
+            exit 0
           fi
+          terraform init -reconfigure
+          terraform plan -no-color -input=false
 
   ansible-ci:
     name: Ansible Validation
@@ -62,18 +69,37 @@ jobs:
     defaults:
       run:
         working-directory: ansible
-
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
-          python-version: '3.10'
+          python-version: '3.11'
+          cache: pip
 
       - name: Install Ansible and Ansible Lint
         run: pip install ansible ansible-lint
 
       - name: Run Ansible Lint
-        run: ansible-lint bootstrap.yml
+        run: ansible-lint
+
+  k8s-ci:
+    name: Kubernetes Manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up kubeconform
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install kubeconform
+        run: |
+          curl -sL https://github.com/yannh/kubeconform/releases/latest/download/kubeconform-linux-amd64.tar.gz | tar -xz
+          sudo mv kubeconform /usr/local/bin/kubeconform
+
+      - name: Validate Kubernetes manifests
+        run: kubeconform -summary -verbose kubernetes/sample-app/manifests.yaml
+
+      - name: Validate ArgoCD Applications
+        run: kubeconform -summary -verbose -schema-location default -schema-location 'https://raw.githubusercontent.com/datreeio/CRDs-catalog/main/{{.Group}}/{{.ResourceKind}}_{{.ResourceAPIVersion}}.json' kubernetes/argocd/
