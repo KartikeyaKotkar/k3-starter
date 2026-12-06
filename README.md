@@ -1,14 +1,12 @@
 # k3s-starter
 
-A single-node Kubernetes project on AWS. Terraform provisions the EC2 host, Ansible installs k3s, and Argo CD manages a FastAPI workload and its observability stack.
+A starter for running FastAPI on a single-node k3s cluster on AWS. Terraform defines the VPC and EC2 host, Ansible installs k3s, and Argo CD reconciles the application and observability manifests.
 
-## Architecture Summary
+## Verified rollout and recovery
 
-This project automates the provisioning, configuration, and management of a k3s Kubernetes cluster on AWS. The deployment pipeline follows a strict dependency order:
-1. **Terraform** provisions the cloud infrastructure (VPC, Security Groups, and EC2 instances).
-2. **Ansible** bootstraps the OS, configures requirements, and installs the **k3s** cluster.
-3. **ArgoCD** is installed to establish the GitOps deployment framework.
-4. **Workloads** (such as the sample FastAPI application) and the **Observability Stack** (Prometheus, Grafana, and Loki) are deployed and synced declaratively via ArgoCD.
+In a local k3s drill, Argo CD synced a commit that pointed the readiness probe at a missing route. The new pod returned `404` to the kubelet while the previous pod served `200 OK` through Traefik. Reverting the commit restored a healthy rollout and scaled the faulty replica set to zero. [Recovery procedure](docs/rollout-recovery.md) · [Captured terminal output](docs/rollout-transcript.txt)
+
+The drill covered the FastAPI workload, Traefik, and Argo CD on a disposable Ubuntu VM. AWS provisioning and the full observability stack still need end-to-end verification.
 
 ## Architecture Diagram
 
@@ -32,10 +30,6 @@ graph TD
         Argo -->|Declarative Sync| Loki[Loki Logs Stack]
     end
 ```
-
-## Deployment and recovery
-
-On a local k3s node, Argo CD synced a release with a broken readiness probe. Kubernetes held back the new pod, the previous pod served HTTP 200 through Traefik, and a Git revert restored a healthy rollout. See the [incident write-up and captured output](docs/rollout-recovery.md).
 
 ## Run the starter
 
