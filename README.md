@@ -8,6 +8,16 @@ In a local k3s drill, Argo CD synced a commit that pointed the readiness probe a
 
 The drill covered the FastAPI workload, Traefik, and Argo CD on a disposable Ubuntu VM. AWS provisioning and the full observability stack still need end-to-end verification.
 
+![Saved drill output showing the readiness probe returning 404, a successful HTTP health check, and Argo CD reporting Synced and Healthy after the revert.](docs/screenshots/rollout-transcript.png)
+
+*Browser view of the saved rollout transcript from the local k3s drill.*
+
+## Sample workload
+
+The FastAPI container serves a 30-second game at `/`. This browser capture shows a round played against the locally running container.
+
+![Catch the Mouse game after three hits, with a score of 30 and 28 seconds remaining.](docs/screenshots/fastapi-game.png)
+
 ## Architecture Diagram
 
 ```mermaid
