@@ -1,6 +1,6 @@
 # k3s-starter
 
-A documented, reproducible, production-like k3s cluster provisioned via Terraform, configured via Ansible, deployed to via GitOps, and observable end-to-end.
+A single-node Kubernetes project on AWS. Terraform provisions the EC2 host, Ansible installs k3s, and Argo CD manages a FastAPI workload and its observability stack.
 
 ## Architecture Summary
 
@@ -33,54 +33,14 @@ graph TD
     end
 ```
 
-## Project Status
+## Deployment and recovery
 
-> [!NOTE]
-> This project has successfully completed its bootstrapping and development roadmap! The cluster is fully automated from infrastructure provisioning to application observability.
+On a local k3s node, Argo CD synced a release with a broken readiness probe. Kubernetes held back the new pod, the previous pod served HTTP 200 through Traefik, and a Git revert restored a healthy rollout. See the [incident write-up and captured output](docs/rollout-recovery.md).
 
-For full documentation, please refer to:
-- [Getting Started Guide](docs/getting-started.md)
-- [Known Limitations](docs/limitations.md)
+## Run the starter
 
-Below is the completed implementation checklist aligned with [ROADMAP.md](ROADMAP.md):
+1. Follow the [AWS setup guide](docs/getting-started.md) to provision the host and install k3s. Terraform stores state locally by default.
+2. Load the [versioned application image](app/README.md) onto the node before syncing the workload.
+3. Use the architecture diagrams to trace [GitOps reconciliation](docs/architecture/04-gitops.mmd) and the [request path](docs/architecture/07-request-flow.mmd).
 
-### Phase 1: Infrastructure Provisioning
-- [x] Set up Terraform configurations for EC2 and VPC
-- [x] Configure remote state with S3 and DynamoDB
-- [x] Parameterize variables (instance type, region, key pair)
-- [x] Document clean-up procedures (`terraform destroy`)
-
-### Phase 2: k3s Installation
-- [x] Write Ansible playbook to bootstrap k3s on provisioned hosts
-- [x] Ensure playbook execution is idempotent
-- [x] Automatically pull kubeconfig back to the local development machine
-- [x] Document kubectl verification commands
-
-### Phase 3: CI/CD Validation
-- [x] Add GitHub Actions workflow for linting Terraform and Ansible code
-- [x] Add validation to run `terraform plan` on Pull Requests
-
-### Phase 4: Sample FastAPI Deployment
-- [x] Containerize and publish a simple FastAPI application
-- [x] Write Kubernetes manifests (Deployment, Service, Ingress)
-- [x] Manually deploy and verify path routing through Traefik ingress
-
-### Phase 5: GitOps Setup (ArgoCD)
-- [x] Deploy ArgoCD to the k3s cluster
-- [x] Transition FastAPI manifests to ArgoCD tracking
-- [x] Verify automatic synchronization on git commit
-
-### Phase 6: Metrics Observability
-- [x] Integrate `prometheus-fastapi-instrumentator` into the sample app
-- [x] Deploy `kube-prometheus-stack` via ArgoCD
-- [x] Expose Grafana externally via Traefik ingress
-- [x] Create and auto-provision a custom Grafana dashboard for FastAPI RED metrics
-
-### Phase 7: Log Aggregation
-- [x] Deploy Grafana Loki and Promtail/Alloy via ArgoCD
-- [x] Configure log parsing and query sample logs within Grafana
-
-### Phase 8: Final Review & Docs
-- [x] Create a robust getting-started guide under `docs/`
-- [x] Document known limitations (e.g., single-node architecture, no TLS/cert-manager)
-- [x] Update architecture diagrams and link to CineMate repository (if applicable)
+The default deployment uses one node and HTTP ingress. See the [known limitations](docs/limitations.md) for availability, TLS, and monitoring details.

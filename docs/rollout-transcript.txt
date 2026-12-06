@@ -1,0 +1,60 @@
+application.argoproj.io/fastapi-sample-app annotated
+3e1f04a79cfd47c3323e324dce36ab5882d1213b Synced
+Waiting for deployment "fastapi-sample" rollout to finish: 0 of 1 updated replicas are available...
+deployment "fastapi-sample" successfully rolled out
+NAME                              READY   STATUS    RESTARTS   AGE   IP           NODE       NOMINATED NODE   READINESS GATES
+fastapi-sample-65fcd67599-vfp2k   1/1     Running   0          13s   10.42.0.16   k3-drill   <none>           <none>
+HTTP/1.1 503 Service Unavailable
+Content-Type: text/plain; charset=utf-8
+X-Content-Type-Options: nosniff
+Date: Sun, 06 Dec 2026 07:44:43 GMT
+Content-Length: 20
+
+curl: (22) The requested URL returned error: 503
+HTTP/1.1 200 OK
+Content-Length: 43
+Content-Type: application/json
+Date: Sun, 06 Dec 2026 07:44:45 GMT
+Server: uvicorn
+
+{"status":"ok","message":"Hello from k3s!"}
+Client Version: v1.34.3+k3s1
+Kustomize Version: v5.7.1
+Server Version: v1.34.3+k3s1
+sha256:56a5cd6533fb3ac6abc25911ada21e8212d65e96c9c9fb09f89d4df5544acdc3
+application.argoproj.io/fastapi-sample-app annotated
+bff44e3526f859915b4fe1299379f26010e946df Synced
+Waiting for deployment "fastapi-sample" rollout to finish: 1 old replicas are pending termination...
+error: timed out waiting for the condition
+NAME                        DESIRED   CURRENT   READY   AGE
+fastapi-sample-65fcd67599   1         1         1       64s
+fastapi-sample-75cdc94fdc   1         1         0       48s
+REASON      MESSAGE
+Unhealthy   Readiness probe failed: HTTP probe failed with statuscode: 404
+HTTP/1.1 200 OK
+Content-Length: 43
+Content-Type: application/json
+Date: Sun, 06 Dec 2026 07:45:34 GMT
+Server: uvicorn
+
+{"status":"ok","message":"Hello from k3s!"}
+[main 2c9fc79] Revert "Exercise: introduce incorrect readiness path"
+ Date: Sun Dec 6 07:45:34 2026 +0000
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+application.argoproj.io/fastapi-sample-app annotated
+2c9fc794be5ba6d4caa6ac21f7c9b6c179beda55 Synced
+deployment "fastapi-sample" successfully rolled out
+NAME                              READY   STATUS    RESTARTS   AGE   IP           NODE       NOMINATED NODE   READINESS GATES
+fastapi-sample-65fcd67599-vfp2k   1/1     Running   0          67s   10.42.0.16   k3-drill   <none>           <none>
+HTTP/1.1 200 OK
+Content-Length: 43
+Content-Type: application/json
+Date: Sun, 06 Dec 2026 07:45:37 GMT
+Server: uvicorn
+
+{"status":"ok","message":"Hello from k3s!"}
+NAME                 SYNC STATUS   HEALTH STATUS
+fastapi-sample-app   Synced        Healthy
+NAME                        DESIRED   CURRENT   READY   AGE
+fastapi-sample-65fcd67599   1         1         1       68s
+fastapi-sample-75cdc94fdc   0         0         0       52s
