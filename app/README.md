@@ -1,21 +1,13 @@
-# Sample FastAPI Application
+# FastAPI sample image
 
-This is a minimal FastAPI application designed to verify that our k3s cluster, including its bundled Traefik ingress controller, is functioning correctly.
+The starter uses a node-local image tagged with the application source revision. From the repository root, build for the amd64 EC2 node and stream the image into k3s. Set `K3S_HOST` to your node's SSH destination and configure SSH to use the same identity as Ansible.
 
-## Building and Publishing
+```bash
+image=localhost/k3-starter-fastapi:1dc9537
+docker build --platform linux/amd64 -t "$image" app/
+set -o pipefail
+docker save "$image" | ssh "$K3S_HOST" sudo k3s ctr images import -
+ssh "$K3S_HOST" sudo k3s ctr images ls -q | grep -Fx "$image"
+```
 
-Before you can deploy this to your cluster, you need to build the Docker image and push it to a container registry (like Docker Hub or GitHub Container Registry) that your cluster can access.
-
-1. **Build the image**
-   Replace `your-dockerhub-username` with your actual username.
-   ```bash
-   cd app/
-   docker build -t your-dockerhub-username/fastapi-k3s:latest .
-   ```
-
-2. **Push the image**
-   ```bash
-   docker push your-dockerhub-username/fastapi-k3s:latest
-   ```
-
-Once pushed, remember to update `kubernetes/sample-app/manifests.yaml` with your actual image name before applying the manifests.
+The checked-in Deployment uses this image with `IfNotPresent`. Import it on every schedulable node, including replacement nodes. For a new app release, build with a fresh source revision tag and update the Deployment in Git. For registry delivery, push the image to a registry accessible to the cluster and commit its pullable digest to the Deployment.

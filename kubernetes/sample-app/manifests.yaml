@@ -17,9 +17,8 @@ spec:
     spec:
       containers:
       - name: fastapi
-        # IMPORTANT: Replace this image with your actual pushed image (e.g., your-dockerhub-username/fastapi-k3s:latest)
-        image: your-dockerhub-username/fastapi-k3s:latest
-        imagePullPolicy: Always
+        image: localhost/k3-starter-fastapi:1dc9537
+        imagePullPolicy: IfNotPresent
         ports:
         - containerPort: 8000
         resources:

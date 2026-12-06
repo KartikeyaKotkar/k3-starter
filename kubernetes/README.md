@@ -4,15 +4,14 @@ This directory contains the Kubernetes deployment manifests for our applications
 
 ## Deploying the Sample FastAPI App
 
-1. Ensure you have built and pushed the Docker image as described in `app/README.md`.
-2. Edit `kubernetes/sample-app/manifests.yaml` and replace the placeholder image (`your-dockerhub-username/fastapi-k3s:latest`) with your actual image.
-3. Ensure your `KUBECONFIG` is set to point to the cluster:
+1. Load the [application image](../app/README.md) onto the k3s node.
+2. Install the ServiceMonitor CRD through the observability stack.
+3. From this directory, apply the workload and wait for its rollout.
+
    ```bash
    export KUBECONFIG=../kubeconfig
-   ```
-4. Apply the manifests manually:
-   ```bash
    kubectl apply -f sample-app/manifests.yaml
+   kubectl rollout status deployment/fastapi-sample
    ```
 
 ## Verification

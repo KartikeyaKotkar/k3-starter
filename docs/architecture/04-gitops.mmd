@@ -32,7 +32,7 @@ flowchart TB
         direction TB
 
         subgraph DefaultNS ["namespace: default"]
-            Dep[Deployment/fastapi-sample<br/>image: your-dockerhub-username/fastapi-k3s:latest]:::k8s
+            Dep[Deployment/fastapi-sample<br/>image: localhost/k3-starter-fastapi:1dc9537]:::k8s
             Svc[Service/fastapi-service<br/>ClusterIP :80 → :8000]:::k8s
             Ing[Ingress/fastapi-ingress<br/>Traefik class, / → fastapi-service]:::k8s
             SM[ServiceMonitor/fastapi-monitor<br/>/metrics every 15s]:::k8s

@@ -56,11 +56,14 @@ To transition from manual deployments to declarative GitOps, install ArgoCD.
    cd ansible
    ansible-playbook deploy-argocd.yml
    ```
-2. Deploy the core applications by pushing your changes to GitHub, then applying the ArgoCD Application definitions:
+2. Return to the repository root (`cd ..`) and [build and import the app image](../app/README.md) on the EC2 node. For a fork, set the FastAPI Application's `repoURL` to that fork and push the desired manifests there.
+3. From the repository root, apply the observability stack and wait for its ServiceMonitor CRD before syncing the app.
    ```bash
-   cd ../kubernetes/argocd
-   kubectl apply -f fastapi-app.yaml
+   cd kubernetes/argocd
    kubectl apply -f observability.yaml
+   kubectl wait --for=create crd/servicemonitors.monitoring.coreos.com --timeout=5m
+   kubectl wait --for=condition=Established crd/servicemonitors.monitoring.coreos.com --timeout=1m
+   kubectl apply -f fastapi-app.yaml
    kubectl apply -f loki.yaml
    ```
 
