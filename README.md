@@ -1,6 +1,8 @@
 # k3s-starter
 
-A starter for running FastAPI on a single-node k3s cluster on AWS. Terraform defines the VPC and EC2 host, Ansible installs k3s, and Argo CD reconciles the application and observability manifests.
+A hands-on lab for developers learning to deploy and troubleshoot a service on Kubernetes. Use the included FastAPI game to practice a release on a single k3s node. Change a deployment manifest in Git, watch Argo CD apply it, and check whether the new pod can serve traffic. If the rollout stalls, use Kubernetes events to diagnose it and revert the change in Git to recover.
+
+For the AWS setup, Terraform defines the VPC and EC2 host, Ansible installs k3s, and Argo CD manages the workload and observability stack.
 
 ## Verified rollout and recovery
 
