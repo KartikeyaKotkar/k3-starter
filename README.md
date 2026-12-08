@@ -12,7 +12,7 @@ The drill covered the FastAPI workload, Traefik, and Argo CD on a disposable Ubu
 
 ![Saved drill output showing the readiness probe returning 404, a successful HTTP health check, and Argo CD reporting Synced and Healthy after the revert.](docs/screenshots/rollout-transcript.png)
 
-*Browser view of the saved rollout transcript from the local k3s drill.*
+*Selected terminal output from the recorded local k3s drill.*
 
 ## Sample workload
 
