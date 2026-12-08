@@ -13,8 +13,8 @@ Running `terraform apply` will create:
 ## What this does NOT do (and why)
 
 - **DNS Management (Route53):** We are not provisioning DNS records. Since this is a starter template, we assume you might use an ephemeral IP or configure DNS externally using an existing domain.
-- **TLS Certificates (ACM/Let's Encrypt):** TLS certificates are not provisioned at the infrastructure layer. They will be handled inside the cluster (e.g., via cert-manager or Traefik default certs) during the GitOps phase.
-- **Managed Database (RDS):** k3s will use its embedded sqlite/etcd datastore to keep this starter lightweight.
+- **TLS Certificates (ACM/Let's Encrypt):** TLS certificates are not provisioned at the infrastructure layer. The sample application uses HTTP ingress. Managed TLS requires additional configuration.
+- **Managed Database (RDS):** k3s will use its default embedded SQLite datastore to keep this starter lightweight.
 - **Load Balancer (ALB/NLB):** We expose the node's public IP directly for simplicity. A production setup might place an NLB in front of the nodes.
 - **Remote State Backend (S3/DynamoDB):** By default, this uses local state. A remote backend requires existing AWS resources (the bucket and table), which introduces a chicken-and-egg problem for a starter repository. Comments in `backend.tf` show how to enable it for production use.
 
@@ -31,7 +31,7 @@ Running `terraform apply` will create:
 
 ## Clean Up
 
-To tear down all resources with no orphaned infrastructure:
+From the Terraform directory, remove resources recorded in this deployment’s state:
 ```bash
 terraform destroy
 ```

@@ -6,18 +6,20 @@ stateDiagram-v2
     Clone --> TFInit: cd terraform<br/>terraform init
     TFInit --> TFApply: terraform apply<br/>(vars: region/type/count/key)
     TFApply --> EC2Ready: AWS creates VPC/Subnet/IGW/SG/EC2<br/>outputs: IPs + inventory.ini
-    EC2Ready --> Bootstrap: cd ansible<br/>ansible-playbook bootstrap.yml
+    EC2Ready --> Bootstrap: cd ../ansible<br/>ansible-playbook bootstrap.yml
     Bootstrap --> K3sReady: k3s installed + kubeconfig fetched<br/>kubectl get nodes → Ready
     K3sReady --> ArgoInstall: ansible-playbook deploy-argocd.yml
     ArgoInstall --> ArgoReady: argocd-server Available
-    ArgoReady --> ArgoApply: kubectl apply -f kubernetes/argocd/*.yaml
+    ArgoReady --> ImageReady: Import tagged app image into k3s
+    ImageReady --> MonitorReady: Apply observability and wait for ServiceMonitor CRD
+    MonitorReady --> ArgoApply: Apply FastAPI and Loki Applications
     ArgoApply --> Syncing: Argo Applications syncing
     Syncing --> Running: All apps Healthy & Synced<br/>FastAPI + Prometheus + Grafana + Loki
     Running --> Verify: curl /health + grafana.local + LogQL
     Verify --> DevLoop: Dev loop
 
     state DevLoop {
-        [*] --> EditManifest: Edit k8s manifests / app code
+        [*] --> EditManifest: Update workload manifests
         EditManifest --> GitPush: git push
         GitPush --> ArgoSync: ArgoCD auto-sync<br/>prune + selfHeal
         ArgoSync --> [*]
@@ -25,7 +27,7 @@ stateDiagram-v2
 
     DevLoop --> Running: Reconciled
     Running --> Destroy: terraform destroy
-    Destroy --> [*]: All AWS resources deleted<br/>no orphans
+    Destroy --> [*]: Terraform-managed resources destroyed
 
     note right of TFApply
         Local backend today

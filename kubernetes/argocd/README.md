@@ -6,13 +6,14 @@ This directory contains the configuration needed to transition your cluster to a
 
 ArgoCD is installed using an Ansible playbook that utilizes your local `kubeconfig`.
 
-1. From the `ansible/` directory, run the playbook:
+1. From the repository root, run the playbook:
    ```bash
-   cd ../../ansible
+   export KUBECONFIG="$PWD/kubeconfig"
+   cd ansible
    ansible-playbook deploy-argocd.yml
    ```
 
-2. Wait for the playbook to complete. It will automatically wait for the ArgoCD pods to be ready.
+2. Wait for the playbook to complete. It will automatically wait for the argocd-server Deployment to become available.
 
 ## Accessing the ArgoCD UI
 
@@ -31,13 +32,6 @@ ArgoCD is installed using an Ansible playbook that utilizes your local `kubeconf
 
 ## Deploying via GitOps
 
-To deploy the sample FastAPI application via ArgoCD:
+Follow the [deployment guide](../../docs/getting-started.md#step-3-establish-gitops-argocd) to load the tagged image, install the ServiceMonitor CRD through the monitoring stack, and apply the workload Application. For a fork, update the Application’s `repoURL` first.
 
-1. Apply the ArgoCD Application manifest:
-   ```bash
-   cd ../argocd
-   kubectl apply -f fastapi-app.yaml
-   ```
-2. ArgoCD will now continuously monitor the `kubernetes/sample-app` directory in your Git repository.
-3. Make a change (like increasing replicas in `kubernetes/sample-app/manifests.yaml`), commit it, and push to GitHub.
-4. Watch ArgoCD automatically detect the change and sync it to the cluster—no more `kubectl apply` needed!
+The FastAPI Application watches `kubernetes/sample-app` at `HEAD`. After pushing a manifest change, check both sync status and rollout health. The [recovery drill](../../docs/rollout-recovery.md) shows how a synced revision can still have an unready pod.

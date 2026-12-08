@@ -9,7 +9,7 @@ Mermaid sources for the k3s-starter architecture. Render with any Mermaid-compat
 | 3 | [`03-bootstrapping.mmd`](03-bootstrapping.mmd) | `sequenceDiagram` | Ansible bootstrap sequence (`bootstrap.yml` + `deploy-argocd.yml`) and kubeconfig handoff |
 | 4 | [`04-gitops.mmd`](04-gitops.mmd) | `flowchart TB` | GitOps layer — ArgoCD controllers, 3 Application CRs, Helm values, namespace targets |
 | 5 | [`05-observability.mmd`](05-observability.mmd) | `flowchart LR` | Observability pipelines — metrics (ServiceMonitor→Prometheus→Grafana) and logs (Promtail→Loki→Grafana) |
-| 6 | [`06-cicd.mmd`](06-cicd.mmd) | `flowchart TB` | CI (GitHub Actions `terraform-ci` + `ansible-ci`) and CD (ArgoCD auto-sync) |
+| 6 | [`06-cicd.mmd`](06-cicd.mmd) | `flowchart TB` | CI for Terraform, Ansible and Kubernetes on pushes and PRs targeting `main`. Argo CD tracks the workload repository’s HEAD independently. |
 | 7 | [`07-request-flow.mmd`](07-request-flow.mmd) | `flowchart TB` | Runtime request flow through Traefik → Service → Pod, plus Grafana/Loki access |
 | 8 | [`08-lifecycle.mmd`](08-lifecycle.mmd) | `stateDiagram-v2` | End-to-end lifecycle from `git clone` to `terraform destroy`, including dev inner loop |
 
@@ -18,7 +18,7 @@ Mermaid sources for the k3s-starter architecture. Render with any Mermaid-compat
 ### GitHub
 GitHub renders `.mmd` as plain text by default. To preview inline, either:
 - Embed with ````mermaid` fences in markdown, or
-- Use the `mermaid.live` links below
+- Use the live editor below
 
 ### CLI (mermaid-cli)
 

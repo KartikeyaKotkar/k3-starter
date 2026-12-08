@@ -54,6 +54,8 @@ sequenceDiagram
         K3s-->>Local: argocd-server Available
     end
 
-    Dev->>Local: kubectl apply -f kubernetes/argocd/*.yaml<br/>(fastapi-app / observability / loki)
+    Dev->>K3s: Import tagged app image into containerd
+    Dev->>Local: Apply observability Application and wait for ServiceMonitor CRD
+    Dev->>Local: Apply FastAPI and Loki Applications
     Local->>K3s: Argo Application CRs created
     Note over K3s: ArgoCD controllers reconcile →<br/>sync workloads (see 04-gitops.mmd)

@@ -8,7 +8,7 @@ flowchart LR
 
     subgraph AppLayer ["Application Layer"]
         FastAPI["FastAPI Pod<br/>main.py<br/>prometheus-fastapi-instrumentator"]:::app
-        EP1[GET /<br/>welcome message]:::app
+        EP1[GET /<br/>mouse game]:::app
         EP2[GET /health<br/>liveness/readiness probe]:::app
         EP3[GET /metrics<br/>Prometheus exposition]:::app
         FastAPI --- EP1 & EP2 & EP3

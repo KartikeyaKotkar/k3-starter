@@ -53,20 +53,20 @@ flowchart TB
         Mon[Monitoring<br/>kube-prometheus-stack<br/>Prometheus + Grafana]:::observe
         Log[Loki Stack<br/>Loki + Promtail]:::observe
         Dash[Grafana Dashboards<br/>RED Metrics + Logs]:::observe
-        FastAPI -. scrapes .-> Mon
+        Mon -. scrapes metrics .-> FastAPI
         FastAPI -. ships logs .-> Log
         Mon --> Dash
         Log --> Dash
     end
 
     %% ── Cross-phase wiring ──
-    Dev -- git push --> AppRes
+    Dev -- applies Applications --> AppRes
     EC2 -- hosts --> K3s
     KubeCfg -. authenticates .-> Argo
     AppRes -- declarative sync --> FastAPI & Mon & Log
     User -- HTTP :80 --> FastAPI
     User -- grafana.local :80 --> Dash
-    K3s -. bundled .-> FastAPI
+    K3s -. runs .-> FastAPI
 
     %% ── Legend ──
     %% Infra = blue, Config = orange, GitOps = green, Workload = purple, Observe = yellow

@@ -16,7 +16,7 @@ flowchart TB
 
         subgraph Routing ["Ingress Routing"]
             IR1[fastapi-ingress<br/>path / → fastapi-service:80]:::edge
-            IR2[grafana ingress<br/>host grafana.local → grafana:3000]:::edge
+            IR2[grafana ingress<br/>host grafana.local → Grafana Service]:::edge
             Traefik --> IR1 & IR2
         end
 

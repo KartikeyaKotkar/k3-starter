@@ -1,6 +1,6 @@
 # Observability (Prometheus + Grafana)
 
-This directory defines the observability stack deployed via ArgoCD.
+The stack is configured in the [monitoring Application](../argocd/observability.yaml) and the [logging Application](../argocd/loki.yaml). These instructions describe the configured AWS deployment. The recorded local recovery drill exercised the FastAPI workload and ingress.
 
 ## What is deployed
 
@@ -26,7 +26,7 @@ Grafana is exposed via an Ingress at `grafana.local`.
 
 ## Logging (Loki)
 
-Loki and Promtail are deployed to automatically collect logs from all containers. Because Grafana is pre-configured with Loki as a data source, you can query logs immediately.
+Loki and Promtail are deployed to automatically collect logs from all containers. Once Loki and Promtail are ready, use the configured Loki data source to check for application logs.
 
 ### Querying Logs in Grafana
 

@@ -14,7 +14,7 @@ The `bootstrap.yml` playbook will:
 ## Usage
 Once you have applied Terraform (`terraform apply`), an `inventory.ini` will be automatically generated in this directory.
 
-To run the playbook:
+Check the SSH key path in the generated inventory. For a Terraform-generated key, use the absolute path to `terraform/k3s-starter-key.pem`. From the repository root:
 ```bash
 cd ansible/
 ansible-playbook bootstrap.yml

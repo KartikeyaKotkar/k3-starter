@@ -35,7 +35,7 @@ We use Ansible to connect to the new EC2 instance, install k3s, and retrieve the
    ```bash
    cd ../ansible
    ```
-2. Run the bootstrap playbook:
+2. Check `ansible_ssh_private_key_file` in the generated inventory. If Terraform generated the key, set this inventory entry to the absolute path of `terraform/k3s-starter-key.pem`. Run the bootstrap playbook:
    ```bash
    ansible-playbook bootstrap.yml
    ```
@@ -70,7 +70,7 @@ To transition from manual deployments to declarative GitOps, install ArgoCD.
 ## Step 4: Verify Applications and Observability
 
 1. **FastAPI Application:**
-   Your FastAPI sample app is now running. Test its health endpoint using the public IP of your EC2 instance:
+   Once Argo CD reports the app synced and the Deployment is available, test its health endpoint using the public IP of your EC2 instance:
    ```bash
    curl -i http://<node-public-ip>/health
    ```
@@ -89,6 +89,6 @@ To transition from manual deployments to declarative GitOps, install ArgoCD.
 To avoid incurring AWS charges, destroy the cluster when you are done:
 
 ```bash
-cd terraform
+cd ../../terraform   # from kubernetes/argocd
 terraform destroy
 ```

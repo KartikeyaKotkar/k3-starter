@@ -37,7 +37,7 @@ flowchart TB
             Ing[Ingress/fastapi-ingress<br/>Traefik class, / → fastapi-service]:::k8s
             SM[ServiceMonitor/fastapi-monitor<br/>/metrics every 15s]:::k8s
             CM[ConfigMap/fastapi-dashboard<br/>grafana_dashboard=1]:::k8s
-            Dep --> Svc --> Ing
+            Ing --> Svc --> Dep
             Dep -. exposes .-> SM
         end
 
